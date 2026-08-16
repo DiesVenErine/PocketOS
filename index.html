@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>PocketOS</title>
+    <link rel="manifest" href="manifest.json" />
+    <meta name="theme-color" content="#E8E4DC" />
+    <link rel="apple-touch-icon" href="po-icon-192.png" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+</head>
+<body>
+<div class="modal-overlay" id="authModal" onclick="closeModal(this.id, event)">
+    <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <div class="auth-tabs">
+            <div class="auth-tab active" id="authTabLogin" onclick="switchAuthMode('login')">Masuk</div>
+            <div class="auth-tab" id="authTabSignup" onclick="switchAuthMode('signup')">Buat Akun</div>
+        </div>
+        <p class="subtext mt-3">Login opsional — buat sync data ke cloud & backup, biar gak ilang kalau ganti HP.</p>
+        <div class="form-group mt-3">
+            <label>Email</label>
+            <input type="email" id="authEmail" class="input-field" placeholder="" autocomplete="email" />
+        </div>
+        <div class="form-group">
+            <label>Password</label>
+            <input type="password" id="authPassword" class="input-field" placeholder="" autocomplete="current-password" />
+        </div>
+        <p class="auth-error" id="authError"></p>
+        <button class="btn-primary w-100 mt-3" id="authSubmitBtn" onclick="submitAuthForm()">Masuk</button>
+    </div>
+</div>
+
+<div id="app">
+
+    <!-- HEADER -->
+    <header class="app-header">
+        <div>
+            <h1 class="premium-title">Pocket<span class="text-accent">OS</span></h1>
+            <p class="subtitle">Satu Aplikasi, Semua Kantong</p>
+        </div>
+        <button class="neu-btn" onclick="openModal('settingsModal');updateAuthSettingsUI()"><i data-lucide="menu"></i></button>
+    </header>
+
+    <!-- ============ TAB 1: HOME ============ -->
+    <section id="view-home" class="view active">
+
+        <div class="total-balance-block">
+            <p class="section-label">Total Balance</p>
+            <h2 class="total-wealth"><span id="totalWealth">Rp0</span></h2>
+        </div>
+
+        <div class="main-card">
+            <div class="card-top">
+                <span><i data-lucide="wallet" class="icon-inline"></i>Kantong Utama</span>
+                <i data-lucide="shield-check" style="width:16px;height:16px;opacity:.6"></i>
+            </div>
+            <h2 id="mainBalanceTotal" style="margin-bottom:16px">Rp0</h2>
+            <div class="card-actions-row">
+                <button class="pill-btn income" onclick="openTrxModal('income','main')"><i data-lucide="arrow-down-left"></i>Masuk</button>
+                <button class="pill-btn expense" onclick="openTrxModal('expense','main')"><i data-lucide="arrow-up-right"></i>Keluar</button>
+            </div>
+        </div>
+
+        <div class="section-block">
+            <div class="section-head-row">
+                <p class="section-label" style="margin:0">Daily Tracker</p>
+                <span class="streak-badge" id="streakBadge" style="display:none"></span>
+            </div>
+            <div class="day-strip" id="dailyTrackerStrip"></div>
+        </div>
+
+        <div class="section-block">
+            <div class="section-head-row">
+                <p class="section-label" style="margin:0">Pocket Balance</p>
+                <button class="link-btn" onclick="switchTab('pocket')">Kelola →</button>
+            </div>
+            <div class="pocket-strip" id="homePocketStrip"></div>
+        </div>
+
+        <div class="section-block">
+            <p class="section-label">Goals Preview</p>
+            <div class="neu-card" id="homeGoalsPreview"></div>
+        </div>
+
+        <div class="section-block">
+            <div class="section-head-row">
+                <p class="section-label" style="margin:0">Recent Activity</p>
+                <button class="link-btn" onclick="switchTab('pocket')">Lihat semua →</button>
+            </div>
+            <div class="neu-card" style="padding:6px 14px" id="homeActivityList"></div>
+        </div>
+
+    </section>
+
+    <!-- ============ TAB 2: POCKET ============ -->
+    <section id="view-pocket" class="view">
+        <div class="section-head-row">
+            <p class="section-label" style="margin:0">Semua Pocket</p>
+        </div>
+        <div class="pocket-grid" id="pocketGrid"></div>
+    </section>
+
+    <!-- ============ TAB 3: BUSINESS ============ -->
+    <section id="view-business" class="view">
+
+        <div class="main-card" style="background:linear-gradient(155deg,#2E4A3E,#182A21)">
+            <div class="card-top">
+                <span><i data-lucide="briefcase" class="icon-inline"></i>Business Balance</span>
+                <i data-lucide="shield-check" style="width:16px;height:16px;opacity:.6"></i>
+            </div>
+            <h2 id="bizBalanceTotal" style="margin-bottom:16px">Rp0</h2>
+            <div class="card-actions-row">
+                <button class="pill-btn income" onclick="openTrxModal('income','business')"><i data-lucide="arrow-down-left"></i>Masuk</button>
+                <button class="pill-btn expense" onclick="openTrxModal('expense','business')"><i data-lucide="arrow-up-right"></i>Keluar</button>
+            </div>
+        </div>
+
+        <div class="section-block">
+            <p class="section-label">Layanan</p>
+            <div class="biz-grid">
+                <div class="biz-action" onclick="openBizAction('transfer')"><div class="biz-action-icon"><i data-lucide="send"></i></div><span>Transfer</span></div>
+                <div class="biz-action" onclick="openBizAction('pulsa')"><div class="biz-action-icon"><i data-lucide="smartphone"></i></div><span>Pulsa</span></div>
+                <div class="biz-action" onclick="openBizAction('data')"><div class="biz-action-icon"><i data-lucide="wifi"></i></div><span>Paket Data</span></div>
+                <div class="biz-action" onclick="openBizAction('pln')"><div class="biz-action-icon"><i data-lucide="zap"></i></div><span>PLN</span></div>
+                <div class="biz-action" onclick="openBizAction('ewallet')"><div class="biz-action-icon"><i data-lucide="wallet-cards"></i></div><span>E-Wallet</span></div>
+                <div class="biz-action" onclick="openBizAction('game')"><div class="biz-action-icon"><i data-lucide="gamepad-2"></i></div><span>Top Up Game</span></div>
+            </div>
+        </div>
+
+        <div class="stat-two-col">
+            <div class="stat-box">
+                <span class="stat-label">Profit Bulan Ini</span>
+                <span class="stat-value text-green" id="bizProfitTotal">Rp0</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Piutang Aktif</span>
+                <span class="stat-value text-red" id="bizReceivableTotal">Rp0</span>
+            </div>
+        </div>
+
+        <div class="section-block">
+            <p class="section-label">Receivable Tracking</p>
+            <div class="neu-card" style="padding:6px 14px" id="receivableList"></div>
+        </div>
+
+        <div class="section-block">
+            <div class="section-head-row">
+                <p class="section-label" style="margin:0">Riwayat Business</p>
+            </div>
+            <div class="neu-card" style="padding:6px 14px" id="bizActivityList"></div>
+        </div>
+
+    </section>
+
+    <nav class="bottom-nav">
+        <div class="nav-item active" data-tab="home" onclick="switchTab('home')">
+            <i data-lucide="home"></i><span>Home</span>
+        </div>
+        <div class="nav-item" data-tab="pocket" onclick="switchTab('pocket')">
+            <i data-lucide="layout-grid"></i><span>Pocket</span>
+        </div>
+        <div class="nav-item" data-tab="business" onclick="switchTab('business')">
+            <i data-lucide="briefcase"></i><span>Business</span>
+        </div>
+    </nav>
+
+</div>
+
+<!-- ============ POCKET DETAIL (full page) ============ -->
+<div class="page-overlay" id="pocketDetailPage">
+    <div class="page-header">
+        <button class="neu-btn" onclick="closePocketDetail()"><i data-lucide="arrow-left"></i></button>
+        <h2>Detail Pocket</h2>
+    </div>
+
+    <div class="detail-cover" id="detailCover" onclick="triggerCoverUpload()">
+        <i data-lucide="image" class="cover-placeholder"></i>
+        <button class="cover-edit-btn" onclick="event.stopPropagation();triggerCoverUpload()"><i data-lucide="camera"></i></button>
+        <div class="cover-position-controls" id="coverPositionControls" style="display:none">
+            <button onclick="event.stopPropagation();adjustCoverPosition(-10)"><i data-lucide="chevron-up"></i></button>
+            <button onclick="event.stopPropagation();adjustCoverPosition(10)"><i data-lucide="chevron-down"></i></button>
+        </div>
+    </div>
+    <input type="file" id="coverUploadInput" accept="image/*" class="hidden" onchange="handleCoverUpload(event)" />
+
+    <h2 style="font-family:var(--font-display);font-size:20px;margin:0 0 4px" id="detailPocketName">Pocket</h2>
+    <p class="subtext" style="margin:0 0 16px" id="detailPocketMeta">Dibuat dari Kantong Utama</p>
+
+    <div class="detail-balance">
+        <div class="amount" id="detailBalanceAmount">Rp0</div>
+    </div>
+
+    <div class="detail-actions">
+        <button class="pill-btn" id="detailAllocBtn" onclick="openAllocateModal()"><i data-lucide="plus-circle"></i>Tambah Uang</button>
+        <button class="pill-btn" onclick="openDetailExpense()"><i data-lucide="arrow-up-right"></i>Keluar</button>
+        <button class="pill-btn" onclick="openMoveModal()"><i data-lucide="arrow-left-right"></i>Pindahkan</button>
+    </div>
+
+    <div class="section-block" id="detailDebtInfo" style="display:none"></div>
+
+    <div class="section-block">
+        <div class="section-head-row">
+            <p class="section-label" style="margin:0">Goal</p>
+            <button class="link-btn" onclick="openGoalModal()">+ Tambah Goal</button>
+        </div>
+        <div class="neu-card" id="detailGoalsList"></div>
+    </div>
+
+    <div class="section-block">
+        <div class="section-head-row">
+            <p class="section-label" style="margin:0">Paylater / Cicilan</p>
+            <button class="link-btn" onclick="openPaylaterModal()">+ Tambah Paylater</button>
+        </div>
+        <div class="neu-card" id="detailPaylaterList"></div>
+    </div>
+
+    <div class="section-block" id="purchaseLogSection">
+        <p class="section-label">Riwayat Pembelian</p>
+        <div class="neu-card" style="padding:6px 14px" id="detailPurchaseLog"></div>
+    </div>
+
+    <div class="section-block">
+        <p class="section-label">Riwayat Pocket</p>
+        <div class="neu-card" style="padding:6px 14px" id="detailHistoryList"></div>
+    </div>
+
+    <button class="btn-danger-text" id="deletePocketBtn" onclick="confirmDeletePocket()">Hapus Pocket</button>
+</div>
+
+<!-- ============ MODALS ============ -->
+
+<div class="modal-overlay" id="trxModal" onclick="closeModal(this.id, event)">
+    <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <h3 class="modal-title" id="trxModalTitle">Catat Transaksi</h3>
+        <div class="form-group" id="trxPocketGroup">
+            <label>Pocket</label>
+            <div class="pill-select-group" id="trxPocketPills"></div>
+        </div>
+        <div class="form-group">
+            <label>Nominal (Rp)</label>
+            <input type="number" id="trxAmount" class="input-field" placeholder="0" inputmode="numeric" />
+        </div>
+        <div class="form-group">
+            <label>Keterangan</label>
+            <input type="text" id="trxDesc" class="input-field" placeholder="" />
+        </div>
+        <input type="hidden" id="trxType" value="income" />
+        <input type="hidden" id="trxPocketId" value="main" />
+        <button class="btn-primary w-100 mt-4" onclick="saveTransaction()">Simpan</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="createPocketModal" onclick="closeModal(this.id, event)">
+    <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <h3 class="modal-title">Buat <span class="text-accent">Pocket</span> Baru</h3>
+        <div class="form-group">
+            <label>Cover Image (opsional)</label>
+            <div class="upload-box" id="newPocketCoverBox" onclick="document.getElementById('newPocketCoverInput').click()">
+                <i data-lucide="image-plus"></i><span>Upload gambar</span>
+            </div>
+            <input type="file" id="newPocketCoverInput" accept="image/*" class="hidden" onchange="handleNewPocketCover(event)" />
+        </div>
+        <div class="form-group">
+            <label>Nama Pocket</label>
+            <input type="text" id="newPocketName" class="input-field" placeholder="" />
+        </div>
+        <div class="form-group">
+            <label>Goal Awal (opsional)</label>
+            <input type="number" id="newPocketGoal" class="input-field" placeholder="0" inputmode="numeric" />
+        </div>
+        <button class="btn-primary w-100 mt-4" onclick="saveNewPocket()">Buat Pocket</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="allocateModal" onclick="closeModal(this.id, event)">
+    <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <h3 class="modal-title">Tambah Uang ke <span class="text-accent" id="allocatePocketName">Pocket</span></h3>
+        <p class="subtext">Dana dialokasikan dari Kantong Utama · Saldo: <b id="allocMainBalance">Rp0</b></p>
+        <div class="form-group">
+            <label>Nominal (Rp)</label>
+            <input type="number" id="allocAmount" class="input-field" placeholder="0" inputmode="numeric" />
+        </div>
+        <button class="btn-primary w-100 mt-4" onclick="processAllocate()">Tambahkan</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="moveModal" onclick="closeModal(this.id, event)">
+    <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <h3 class="modal-title">Pindahkan <span class="text-accent">Uang</span></h3>
+        <p class="subtext" id="moveFromLabel">Dari pocket ini</p>
+        <div class="form-group">
+            <label>Tujuan</label>
+            <div class="pill-select-group" id="moveTargetPills"></div>
+        </div>
+        <div class="form-group">
+            <label>Nominal (Rp)</label>
+            <input type="number" id="moveAmount" class="input-field" placeholder="0" inputmode="numeric" />
+        </div>
+        <button class="btn-primary w-100 mt-4" onclick="processMove()">Pindahkan</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="goalModal" onclick="closeModal(this.id, event)">
+    <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <h3 class="modal-title">Tambah <span class="text-accent">Goal</span></h3>
+        <div class="form-group">
+            <label>Nama Goal</label>
+            <input type="text" id="goalName" class="input-field" placeholder="" />
+        </div>
+        <div class="form-group">
+            <label>Target (Rp)</label>
+            <input type="number" id="goalTarget" class="input-field" placeholder="0" inputmode="numeric" />
+        </div>
+        <button class="btn-primary w-100 mt-4" onclick="saveGoal()">Simpan Goal</button>
+    </div>
+</div>
+
+<!-- Borrow (interDebt shortage) -->
+<div class="modal-overlay" id="borrowModal" onclick="closeModal(this.id, event)">
+    <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <h3 class="modal-title">Saldo <span class="text-accent">Kurang</span></h3>
+        <p class="subtext" id="borrowShortageText">Saldo kurang. Pinjam dari mana?</p>
+        <div class="form-group">
+            <div class="pill-select-group" id="borrowSourceOptions"></div>
+        </div>
+        <button class="btn-primary w-100 mt-4" onclick="confirmBorrow()">Pinjam & Lanjutkan</button>
+        <button class="btn-secondary w-100 mt-3" onclick="cancelBorrow()">Batal</button>
+    </div>
+</div>
+
+<!-- Bayar hutang antar pocket (manual) -->
+<div class="modal-overlay" id="debtPayModal" onclick="closeModal(this.id, event)">
+    <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <h3 class="modal-title">Bayar Hutang ke <span class="text-accent" id="debtPayCreditorName">Pocket</span></h3>
+        <p class="subtext">Sisa hutang: <b id="debtPayRemaining">Rp0</b></p>
+        <div class="form-group">
+            <label>Nominal Bayar (Rp)</label>
+            <input type="number" id="debtPayAmount" class="input-field" placeholder="0" inputmode="numeric" />
+        </div>
+        <input type="hidden" id="debtPayDebtor" />
+        <input type="hidden" id="debtPayCreditor" />
+        <button class="btn-primary w-100 mt-4" onclick="processDebtPay()">Bayar Hutang</button>
+    </div>
+</div>
+
+<!-- Paylater -->
+<div class="modal-overlay" id="paylaterAddModal" onclick="closeModal(this.id, event)">
+    <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <h3 class="modal-title">Tambah <span class="text-accent">Paylater</span></h3>
+        <p class="subtext">Dicatat sebagai cicilan, saldo belum berkurang sampai dibayar</p>
+        <div class="form-group">
+            <label>Nama Barang / Keterangan</label>
+            <input type="text" id="paylaterDesc" class="input-field" placeholder="" />
+        </div>
+        <div class="form-group">
+            <label>Total Harga (Rp)</label>
+            <input type="number" id="paylaterAmount" class="input-field" placeholder="0" inputmode="numeric" />
+        </div>
+        <input type="hidden" id="paylaterPocketId" />
+        <button class="btn-primary w-100 mt-4" onclick="savePaylaterDebt()">Simpan</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="payCicilanModal" onclick="closeModal(this.id, event)">
+    <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <h3 class="modal-title">Bayar <span class="text-accent" id="cicilanDebtName">Cicilan</span></h3>
+        <p class="subtext">Sisa: <b id="cicilanRemaining">Rp0</b></p>
+        <div class="form-group">
+            <label>Nominal Bayar (Rp)</label>
+            <input type="number" id="cicilanAmount" class="input-field" placeholder="0" inputmode="numeric" />
+        </div>
+        <input type="hidden" id="cicilanDebtId" />
+        <button class="btn-primary w-100 mt-4" onclick="processPayCicilan()">Bayar</button>
+    </div>
+</div>
+
+<!-- Business action (PPOB) - simplified: nominal + manual profit -->
+<div class="modal-overlay" id="bizActionModal" onclick="closeModal(this.id, event)">
+    <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <h3 class="modal-title" id="bizActionTitle">Transaksi</h3>
+        <div class="form-group">
+            <label>Nama Pelanggan (opsional)</label>
+            <input type="text" id="bizCustomer" class="input-field" placeholder="" />
+        </div>
+        <div class="form-group">
+            <label>Nominal / Harga Beli (Rp)</label>
+            <input type="number" id="bizNominal" class="input-field" placeholder="0" inputmode="numeric" />
+        </div>
+        <div class="form-group">
+            <label>Profit (Rp)</label>
+            <input type="number" id="bizProfit" class="input-field" placeholder="0" inputmode="numeric" />
+        </div>
+        <div class="form-group" style="display:flex;align-items:center;justify-content:space-between">
+            <label style="margin:0">Belum dibayar pelanggan (piutang)</label>
+            <div class="pill-select-group">
+                <div class="pill-select" id="bizReceivableToggle" onclick="toggleBizReceivable()">Off</div>
+            </div>
+        </div>
+        <input type="hidden" id="bizActionCategory" value="transfer" />
+        <button class="btn-primary w-100 mt-4" onclick="processBizAction()">Simpan Transaksi</button>
+    </div>
+</div>
+
+<!-- Piutang cicilan / installment -->
+<div class="modal-overlay" id="installmentModal" onclick="closeModal(this.id, event)">
+    <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <h3 class="modal-title">Bayar Piutang — <span class="text-accent" id="instCustomerName">Customer</span></h3>
+        <p class="subtext">Sisa tagihan: <b id="instRemaining">Rp0</b></p>
+        <div class="form-group">
+            <label>Nominal Dibayar (Rp)</label>
+            <input type="number" id="instAmount" class="input-field" placeholder="0" inputmode="numeric" />
+        </div>
+        <input type="hidden" id="instBillId" />
+        <button class="btn-primary w-100 mt-4" onclick="processInstallment()">Simpan Pembayaran</button>
+    </div>
+</div>
+
+<!-- Settings -->
+<div class="modal-overlay" id="settingsModal" onclick="closeModal(this.id, event)">
+    <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <h3 class="modal-title">Pengaturan</h3>
+        <div class="neu-card-sm mb-2" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between" onclick="toggleTheme()">
+            <span class="fw-600" style="font-size:13.5px"><i data-lucide="moon" id="themeToggleIcon" class="icon-inline"></i><span id="themeToggleLabel">Mode Gelap</span></span>
+        </div>
+        <div class="neu-card-sm mb-2" style="cursor:pointer" onclick="closeModal('settingsModal');openModal('wealthBreakdownModal')">
+            <span class="fw-600" style="font-size:13.5px"><i data-lucide="pie-chart" class="icon-inline"></i>Rincian Total Balance</span>
+        </div>
+        <div class="neu-card-sm mb-2" style="cursor:pointer" onclick="closeModal('settingsModal');processSoftReset()">
+            <span class="fw-600" style="font-size:13.5px"><i data-lucide="history" class="icon-inline"></i>Hapus Riwayat (History)</span>
+        </div>
+        <div class="neu-card-sm" style="cursor:pointer" onclick="closeModal('settingsModal');openModal('fullResetModal')">
+            <span class="fw-600 text-red" style="font-size:13.5px"><i data-lucide="trash-2" class="icon-inline"></i>Reset Total Aplikasi</span>
+        </div>
+
+        <div id="authSettingsLoggedOut" class="neu-card-sm mt-2" style="cursor:pointer" onclick="openAuthModal()">
+            <span class="fw-600" style="font-size:13.5px"><i data-lucide="cloud" class="icon-inline"></i>Masuk / Buat Akun (sync cloud)</span>
+        </div>
+        <div id="authSettingsLoggedIn" class="mt-2" style="display:none">
+            <div class="neu-card-sm mb-2" style="font-size:12px;color:var(--text-secondary)">
+                <i data-lucide="check-circle" class="icon-inline" style="color:var(--green)"></i>Tersinkron sebagai <b id="authUserEmail" style="color:var(--text-primary)"></b>
+            </div>
+            <div class="neu-card-sm" style="cursor:pointer" onclick="logout()">
+                <span class="fw-600" style="font-size:13.5px"><i data-lucide="log-out" class="icon-inline"></i>Keluar Akun</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="wealthBreakdownModal" onclick="closeModal(this.id, event)">
+    <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <h3 class="modal-title">Rincian <span class="text-accent">Total Balance</span></h3>
+        <div id="wealthBreakdownList"></div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="fullResetModal" onclick="closeModal(this.id, event)">
+    <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <h3 class="modal-title text-red">Reset Total Aplikasi?</h3>
+        <p class="subtext">Semua data (pocket, saldo, riwayat, goal, paylater, piutang) akan dihapus permanen. Aksi ini tidak bisa dibatalkan.</p>
+        <button class="btn-primary w-100" style="background:var(--red)" onclick="processFullReset()">Ya, Hapus Semua</button>
+        <button class="btn-secondary w-100 mt-3" onclick="closeModal('fullResetModal')">Batal</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="confirmModal" onclick="closeModal(this.id, event)">
+    <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <h3 class="modal-title" id="confirmModalTitle">Konfirmasi</h3>
+        <p class="subtext" id="confirmModalText"></p>
+        <button class="btn-primary w-100" id="confirmModalYesBtn" style="background:var(--red)">Ya, Lanjutkan</button>
+        <button class="btn-secondary w-100 mt-3" onclick="closeModal('confirmModal')">Batal</button>
+    </div>
+</div>
+
+<div class="snackbar" id="snackbar"></div>
+
+<script src="script.js"></script>
+</body>
+</html>

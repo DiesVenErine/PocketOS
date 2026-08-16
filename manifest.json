@@ -1,0 +1,24 @@
+{
+    "name": "PocketOS",
+    "short_name": "PocketOS",
+    "description": "Satu Aplikasi, Semua Kantong — kelola Kantong Utama, pocket custom, dan business balance dalam satu tempat.",
+    "start_url": "./index.html",
+    "display": "standalone",
+    "background_color": "#E8E4DC",
+    "theme_color": "#E8E4DC",
+    "orientation": "portrait",
+    "icons": [
+        {
+            "src": "po-icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any maskable"
+        },
+        {
+            "src": "po-icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any maskable"
+        }
+    ]
+}
