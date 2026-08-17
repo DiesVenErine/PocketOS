@@ -425,6 +425,16 @@ function adjustCoverPosition(delta) {
     p.coverPosition = Math.max(0, Math.min(100, (p.coverPosition ?? 50) + delta));
     saveData();
 }
+function removeCover() {
+    const p = getPocket(activePocketId);
+    if (!p || !p.cover) return;
+    showConfirm("Hapus Foto Cover?", "Cover pocket ini akan dibalikin ke placeholder default.", () => {
+        p.cover = null;
+        p.coverPosition = 50;
+        showSnackbar("🗑️ Cover dihapus");
+        saveData();
+    });
+}
 
 function renderPocketDetail(id) {
     const isBiz = id === "business";
@@ -441,6 +451,7 @@ function renderPocketDetail(id) {
     cover.querySelector(".cover-placeholder").style.display = p.cover ? "none" : "block";
     cover.querySelector(".cover-edit-btn").style.display = isBiz ? "none" : "flex";
     document.getElementById("coverPositionControls").style.display = (!isBiz && p.cover) ? "flex" : "none";
+    document.getElementById("removeCoverBtn").style.display = (!isBiz && p.cover) ? "flex" : "none";
 
     const goalsWrap = document.getElementById("detailGoalsList");
     if (isBiz) {
@@ -454,6 +465,7 @@ function renderPocketDetail(id) {
             return `<div class="goal-row">
                 <div class="goal-head"><span>${escapeHTML(g.name)}</span><b>${formatIDR(bal)} / ${formatIDR(g.target)}</b></div>
                 <div class="goal-track"><div class="goal-fill" style="width:${pct}%"></div></div>
+                <button class="link-btn" style="margin-top:6px;padding:0;color:var(--red)" onclick="deleteGoal('${g.id}')">Hapus Goal</button>
             </div>`;
         }).join("");
     }
@@ -632,6 +644,13 @@ function saveGoal() {
     showSnackbar("✅ Goal ditambahkan");
     saveData();
 }
+function deleteGoal(goalId) {
+    const p = getPocket(activePocketId);
+    if (!p) return;
+    p.goals = p.goals.filter(g => g.id !== goalId);
+    showSnackbar("🗑️ Goal dihapus");
+    saveData();
+}
 
 /* ---------- GENERIC INTER-POCKET DEBT ---------- */
 function addDebt(debtor, creditor, amount) {
@@ -808,7 +827,7 @@ function processPayCicilan() {
         if (debt.paidAmount >= debt.totalAmount) { debt.status = "paid"; showSnackbar("✅ Cicilan lunas!"); }
         else showSnackbar(`🟠 Cicilan tersimpan. Sisa ${formatIDR(debt.totalAmount - debt.paidAmount)}`);
 
-        state.history.push({ id: generateId(), type: "expense", pocketId: debt.pocketId, amount: pay, desc: `Cicilan: ${debt.desc}`, timestamp: Date.now() });
+        state.history.push({ id: generateId(), type: "expense", pocketId: debt.pocketId, amount: pay, desc: `Cicilan: ${debt.desc}`, paylaterId: debt.id, timestamp: Date.now() });
         closeModal("payCicilanModal");
         saveData();
     });
@@ -823,9 +842,30 @@ function renderPaylaterList(pocketId) {
         return `<div class="goal-row">
             <div class="goal-head"><span>${escapeHTML(d.desc)}</span><b class="text-red">${formatIDR(rem)}</b></div>
             <div class="goal-track"><div class="goal-fill" style="width:${pct}%;background:linear-gradient(90deg,var(--red),#8a3a33)"></div></div>
-            <button class="link-btn" style="margin-top:6px;padding:0" onclick="openPayCicilan('${d.id}')">Bayar Cicilan →</button>
+            <div style="display:flex;gap:12px;margin-top:6px">
+                <button class="link-btn" style="padding:0" onclick="openPayCicilan('${d.id}')">Bayar Cicilan →</button>
+                <button class="link-btn" style="padding:0;color:var(--red)" onclick="deletePaylaterDebt('${d.id}')">Hapus</button>
+            </div>
         </div>`;
     }).join("");
+}
+
+function deletePaylaterDebt(debtId) {
+    const debt = state.paylaterDebts.find(d => d.id === debtId);
+    if (!debt) return;
+    const doDelete = () => {
+        const related = state.history.filter(h => h.paylaterId === debtId);
+        related.forEach(h => reverseLogEffect(h));
+        state.history = state.history.filter(h => h.paylaterId !== debtId);
+        state.paylaterDebts = state.paylaterDebts.filter(d => d.id !== debtId);
+        showSnackbar("🗑️ Paylater dihapus, saldo cicilan yang udah dibayar dikembalikan");
+        saveData();
+    };
+    if (debt.paidAmount > 0) {
+        showConfirm("Hapus Paylater?", `Cicilan yang udah dibayar (${formatIDR(debt.paidAmount)}) bakal dikembalikan otomatis ke saldo pocket.`, doDelete);
+    } else {
+        doDelete();
+    }
 }
 
 /* ---------- PURCHASE LOG (generic per pocket) ---------- */
@@ -869,7 +909,10 @@ function renderBusiness() {
         const pct = Math.round((r.paidAmount / r.totalDebt) * 100);
         return `<div class="receivable-row">
             <div class="receivable-info"><b>${escapeHTML(r.name)}</b><span>${r.items.length} transaksi · ${formatIDR(r.paidAmount)}/${formatIDR(r.totalDebt)} (${pct}%)</span></div>
-            <button class="mini-pay-btn" onclick="openReceivableInstallment('${r.id}')">Bayar</button>
+            <div style="display:flex;gap:6px">
+                <button class="mini-pay-btn" onclick="openReceivableInstallment('${r.id}')">Bayar</button>
+                <button class="mini-pay-btn" style="background:var(--red-soft);color:var(--red)" onclick="deleteReceivableBill('${r.id}')"><i data-lucide="trash-2" style="width:12px;height:12px"></i></button>
+            </div>
         </div>`;
     }).join("") : `<div class="empty-state"><i data-lucide="check-circle"></i>Tidak ada piutang aktif</div>`;
 
@@ -919,8 +962,8 @@ function processBizAction() {
         state.business.balance -= nominal;
 
         if (bizReceivableOn) {
-            addOrUpdateReceivableBill(customer, category, sell, profit);
-            state.history.push({ id: generateId(), type: "business", pocketId: "business", amount: -nominal, desc: `${BIZ_LABELS[category]}${customer ? " — " + customer : ""} (piutang)`, category, timestamp: Date.now() });
+            const newBill = addOrUpdateReceivableBill(customer, category, sell, profit);
+            state.history.push({ id: generateId(), type: "business", pocketId: "business", amount: -nominal, desc: `${BIZ_LABELS[category]}${customer ? " — " + customer : ""} (piutang)`, category, billId: newBill.id, timestamp: Date.now() });
             showSnackbar(`⏳ Piutang dicatat: ${formatIDR(sell)}`);
         } else {
             state.business.balance += sell;
@@ -933,6 +976,18 @@ function processBizAction() {
     });
 }
 
+function deleteReceivableBill(id) {
+    const bill = state.business.receivables.find(r => r.id === id);
+    if (!bill) return;
+    showConfirm("Hapus Tagihan Piutang?", `Tagihan "${bill.name}" akan dihapus. Modal yang keluar & cicilan yang udah masuk bakal dikembalikan otomatis ke Business Balance.`, () => {
+        const related = state.history.filter(h => h.billId === id);
+        related.forEach(h => reverseLogEffect(h));
+        state.history = state.history.filter(h => h.billId !== id);
+        state.business.receivables = state.business.receivables.filter(r => r.id !== id);
+        showSnackbar("🗑️ Tagihan piutang dihapus, saldo dikoreksi otomatis");
+        saveData();
+    });
+}
 function openReceivableInstallment(id) {
     const bill = state.business.receivables.find(r => r.id === id);
     if (!bill) return;
@@ -958,7 +1013,7 @@ function processInstallment() {
     bill.paidAmount += pay;
     bill.paymentLog.push({ amount: pay, timestamp: Date.now() });
 
-    state.history.push({ id: generateId(), type: "business", pocketId: "business", amount: pay, desc: `Cicilan piutang — ${bill.name}`, profit: profitPortion, timestamp: Date.now() });
+    state.history.push({ id: generateId(), type: "business", pocketId: "business", amount: pay, desc: `Cicilan piutang — ${bill.name}`, profit: profitPortion, billId: bill.id, timestamp: Date.now() });
 
     if (bill.paidAmount >= bill.totalDebt) { bill.status = "paid"; showSnackbar("✅ Piutang lunas!"); }
     else { bill.status = "partial"; showSnackbar(`🟠 Cicilan tersimpan. Sisa ${formatIDR(bill.totalDebt - bill.paidAmount)}`); }

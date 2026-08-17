@@ -183,6 +183,7 @@
             <button onclick="event.stopPropagation();adjustCoverPosition(-10)"><i data-lucide="chevron-up"></i></button>
             <button onclick="event.stopPropagation();adjustCoverPosition(10)"><i data-lucide="chevron-down"></i></button>
         </div>
+        <button class="cover-edit-btn" id="removeCoverBtn" style="display:none;left:10px;right:auto;background:rgba(193,85,74,0.75)" onclick="event.stopPropagation();removeCover()"><i data-lucide="trash-2"></i></button>
     </div>
     <input type="file" id="coverUploadInput" accept="image/*" class="hidden" onchange="handleCoverUpload(event)" />
 
