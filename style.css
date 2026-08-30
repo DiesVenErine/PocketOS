@@ -234,6 +234,25 @@ html, body {
 }
 .row-delete-btn:active { background: var(--red-soft); color: var(--red); }
 .row-delete-btn i { width: 14px; height: 14px; }
+
+/* ---------- Checklist Belanja ---------- */
+.checklist-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 4px; border-bottom: 1px solid rgba(0,0,0,0.05);
+}
+.checklist-row:last-child { border-bottom: none; }
+.checklist-check {
+    width: 22px; height: 22px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    color: var(--text-faint); cursor: pointer;
+}
+.checklist-row.checked .checklist-check { color: var(--green); }
+.checklist-check i { width: 20px; height: 20px; }
+.checklist-info { flex: 1; display: flex; justify-content: space-between; align-items: center; cursor: pointer; min-width: 0; }
+.checklist-name { font-size: 13.5px; font-weight: 600; }
+.checklist-price { font-size: 13px; font-weight: 700; color: var(--accent-deep); white-space: nowrap; margin-left: 10px; }
+.checklist-row.checked .checklist-name,
+.checklist-row.checked .checklist-price { text-decoration: line-through; color: var(--text-faint); font-weight: 500; }
+
 .text-green { color: var(--green); }
 .text-red { color: var(--red); }
 .text-secondary { color: var(--text-secondary); }

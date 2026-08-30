@@ -90,6 +90,7 @@ function migratePocket(p) {
         delete p.dana;
     }
     if (p.coverPosition === undefined) p.coverPosition = 50;
+    if (!p.checklist) p.checklist = [];
     return p;
 }
 function loadData() {
@@ -386,7 +387,7 @@ function saveNewPocket() {
     const name = document.getElementById("newPocketName").value.trim();
     if (!name) { showSnackbar("❌ Nama pocket wajib diisi"); return; }
     const goalTarget = parseInt(document.getElementById("newPocketGoal").value) || 0;
-    const pocket = { id: generateId(), name, cover: pendingNewPocketCover, coverPosition: 50, locked: false, balance: 0, goals: [] };
+    const pocket = { id: generateId(), name, cover: pendingNewPocketCover, coverPosition: 50, locked: false, balance: 0, goals: [], checklist: [] };
     if (goalTarget > 0) pocket.goals.push({ id: generateId(), name: "Goal Utama", target: goalTarget });
     state.pockets.push(pocket);
     closeModal("createPocketModal");
@@ -397,6 +398,7 @@ function saveNewPocket() {
 /* ---------- POCKET DETAIL ---------- */
 function openPocketDetail(id) {
     activePocketId = id;
+    checklistShowChecked = false;
     document.getElementById("pocketDetailPage").classList.add("active");
     history.pushState({ solpay: true, sheet: "pocketDetail" }, "", location.href);
     renderPocketDetail(id);
@@ -438,7 +440,7 @@ function removeCover() {
 
 function renderPocketDetail(id) {
     const isBiz = id === "business";
-    const p = isBiz ? { name: "Business Balance", cover: null, balance: state.business.balance, goals: [], locked: true } : getPocket(id);
+    const p = isBiz ? { name: "Business Balance", cover: null, balance: state.business.balance, goals: [], checklist: [], locked: true } : getPocket(id);
     if (!p) { closePocketDetail(); return; }
 
     document.getElementById("detailPocketName").textContent = p.name;
@@ -472,6 +474,9 @@ function renderPocketDetail(id) {
 
     renderDebtInfo(id);
     renderPaylaterList(id);
+
+    document.getElementById("checklistSection").style.display = isBiz ? "none" : "block";
+    if (!isBiz) renderChecklist(id);
 
     document.getElementById("purchaseLogSection").style.display = isBiz ? "none" : "block";
     if (!isBiz) renderPurchaseLog(id);
@@ -650,6 +655,96 @@ function deleteGoal(goalId) {
     p.goals = p.goals.filter(g => g.id !== goalId);
     showSnackbar("🗑️ Goal dihapus");
     saveData();
+}
+
+/* ---------- CHECKLIST BELANJA (planning, gak nyentuh saldo/history) ---------- */
+let checklistShowChecked = false;
+
+function openChecklistModal() {
+    if (!activePocketId || activePocketId === "business") return;
+    document.getElementById("checklistItemName").value = "";
+    document.getElementById("checklistItemPrice").value = "";
+    openModal("checklistAddModal");
+}
+function saveChecklistItem() {
+    const name = document.getElementById("checklistItemName").value.trim();
+    const price = parseInt(document.getElementById("checklistItemPrice").value) || 0;
+    if (!name) { showSnackbar("❌ Nama barang wajib diisi"); return; }
+    const p = getPocket(activePocketId);
+    if (!p) return;
+    if (!p.checklist) p.checklist = [];
+    p.checklist.push({ id: generateId(), name, price, checked: false });
+    closeModal("checklistAddModal");
+    showSnackbar("✅ Barang ditambahkan ke checklist");
+    saveData();
+}
+function toggleChecklistItem(itemId) {
+    const p = getPocket(activePocketId);
+    if (!p) return;
+    const item = p.checklist.find(c => c.id === itemId);
+    if (!item) return;
+    item.checked = !item.checked;
+    saveData();
+}
+function deleteChecklistItem(itemId) {
+    const p = getPocket(activePocketId);
+    if (!p) return;
+    p.checklist = p.checklist.filter(c => c.id !== itemId);
+    showSnackbar("🗑️ Barang dihapus dari checklist");
+    saveData();
+}
+function toggleChecklistCheckedSection() {
+    checklistShowChecked = !checklistShowChecked;
+    renderChecklist(activePocketId);
+}
+function renderChecklist(pocketId) {
+    const wrap = document.getElementById("detailChecklistList");
+    if (!wrap) return;
+    const p = getPocket(pocketId);
+    if (!p) return;
+    const list = p.checklist || [];
+    const unchecked = list.filter(c => !c.checked);
+    const checked = list.filter(c => c.checked);
+    const totalRemaining = unchecked.reduce((s, c) => s + (c.price || 0), 0);
+    const totalBought = checked.reduce((s, c) => s + (c.price || 0), 0);
+
+    document.getElementById("checklistTotalRemaining").textContent = formatIDR(totalRemaining);
+    document.getElementById("checklistTotalBought").textContent = formatIDR(totalBought);
+
+    let html = "";
+    if (!list.length) {
+        html = `<div class="empty-state" style="padding:14px 0"><i data-lucide="shopping-cart"></i>Checklist kosong</div>`;
+    } else if (!unchecked.length) {
+        html = `<div class="empty-state" style="padding:10px 0">Semua barang udah kebeli 🎉</div>`;
+    } else {
+        html = unchecked.map(c => `
+            <div class="checklist-row">
+                <div class="checklist-check" onclick="toggleChecklistItem('${c.id}')"><i data-lucide="square"></i></div>
+                <div class="checklist-info" onclick="toggleChecklistItem('${c.id}')">
+                    <span class="checklist-name">${escapeHTML(c.name)}</span>
+                    <span class="checklist-price">${formatIDR(c.price)}</span>
+                </div>
+                <button class="row-delete-btn" onclick="deleteChecklistItem('${c.id}')"><i data-lucide="x"></i></button>
+            </div>`).join("");
+    }
+
+    if (checked.length) {
+        html += `<button class="link-btn w-100 mt-3" style="text-align:center" onclick="toggleChecklistCheckedSection()">${checklistShowChecked ? "Sembunyikan" : `Lihat ${checked.length} yang udah dibeli`} →</button>`;
+        if (checklistShowChecked) {
+            html += checked.map(c => `
+                <div class="checklist-row checked">
+                    <div class="checklist-check" onclick="toggleChecklistItem('${c.id}')"><i data-lucide="check-square"></i></div>
+                    <div class="checklist-info" onclick="toggleChecklistItem('${c.id}')">
+                        <span class="checklist-name">${escapeHTML(c.name)}</span>
+                        <span class="checklist-price">${formatIDR(c.price)}</span>
+                    </div>
+                    <button class="row-delete-btn" onclick="deleteChecklistItem('${c.id}')"><i data-lucide="x"></i></button>
+                </div>`).join("");
+        }
+    }
+
+    wrap.innerHTML = html;
+    icons();
 }
 
 /* ---------- GENERIC INTER-POCKET DEBT ---------- */
