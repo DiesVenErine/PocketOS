@@ -74,6 +74,27 @@
 
         <div class="section-block">
             <div class="section-head-row">
+                <p class="section-label" style="margin:0">Ringkasan</p>
+                <div class="pill-select-group" id="homeReportPeriodPills">
+                    <div class="pill-select active" data-period="week" onclick="switchReportPeriod('week')">Minggu</div>
+                    <div class="pill-select" data-period="month" onclick="switchReportPeriod('month')">Bulan</div>
+                </div>
+            </div>
+            <div class="neu-card">
+                <div class="wallet-split-row" style="margin-bottom:0">
+                    <div class="wallet-chip" style="background:var(--bg);box-shadow:var(--shadow-out-sm);color:var(--text-primary)">Pemasukan<b class="text-green" id="homeReportIncome">Rp0</b></div>
+                    <div class="wallet-chip" style="background:var(--bg);box-shadow:var(--shadow-out-sm);color:var(--text-primary)">Pengeluaran<b class="text-red" id="homeReportExpense">Rp0</b></div>
+                </div>
+                <div class="section-head-row" style="margin-top:14px;margin-bottom:0">
+                    <span class="fw-600" style="font-size:13px">Net</span>
+                    <b id="homeReportNet">Rp0</b>
+                </div>
+                <button class="link-btn mt-3" style="padding:0" onclick="openReportPage()">Lihat rincian per pocket →</button>
+            </div>
+        </div>
+
+        <div class="section-block">
+            <div class="section-head-row">
                 <p class="section-label" style="margin:0">Pocket Balance</p>
                 <button class="link-btn" onclick="switchTab('pocket')">Kelola →</button>
             </div>
@@ -170,6 +191,45 @@
 </div>
 
 <!-- ============ POCKET DETAIL (full page) ============ -->
+<div class="page-overlay" id="reportPage">
+    <div class="page-header">
+        <button class="neu-btn" onclick="closeReportPage()"><i data-lucide="arrow-left"></i></button>
+        <h2>Laporan Keuangan</h2>
+    </div>
+
+    <div class="section-head-row">
+        <div style="display:flex;align-items:center;gap:6px">
+            <button class="neu-btn" style="width:30px;height:30px" onclick="shiftReportPeriod(-1)"><i data-lucide="chevron-left" style="width:14px;height:14px"></i></button>
+            <p class="subtext" id="reportRangeLabel" style="margin:0">-</p>
+            <button class="neu-btn" id="reportNextBtn" style="width:30px;height:30px" onclick="shiftReportPeriod(1)"><i data-lucide="chevron-right" style="width:14px;height:14px"></i></button>
+        </div>
+        <div class="pill-select-group" id="reportPeriodPills">
+            <div class="pill-select active" data-period="week" onclick="switchReportPeriod('week', true)">Minggu</div>
+            <div class="pill-select" data-period="month" onclick="switchReportPeriod('month', true)">Bulan</div>
+        </div>
+    </div>
+
+    <div class="stat-two-col mt-3">
+        <div class="stat-box">
+            <span class="stat-label">Pemasukan</span>
+            <span class="stat-value text-green" id="reportTotalIncome">Rp0</span>
+        </div>
+        <div class="stat-box">
+            <span class="stat-label">Pengeluaran</span>
+            <span class="stat-value text-red" id="reportTotalExpense">Rp0</span>
+        </div>
+    </div>
+    <div class="neu-card mb-2" style="display:flex;justify-content:space-between;align-items:center">
+        <span class="fw-600" style="font-size:13px">Net Periode Ini</span>
+        <span class="stat-value" id="reportTotalNet">Rp0</span>
+    </div>
+
+    <div class="section-block">
+        <p class="section-label">Rincian per Pocket</p>
+        <div class="neu-card" style="padding:6px 14px" id="reportPerPocketList"></div>
+    </div>
+</div>
+
 <div class="page-overlay" id="pocketDetailPage">
     <div class="page-header">
         <button class="neu-btn" onclick="closePocketDetail()"><i data-lucide="arrow-left"></i></button>

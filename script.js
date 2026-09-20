@@ -5,7 +5,7 @@
 
 const STORAGE_KEY = "pocketos_data";
 const THEME_KEY = "pocketos_theme";
-const HISTORY_CAP = 500;
+const HISTORY_CAP = 3000;
 
 const DEFAULT_STATE = {
     pockets: [
@@ -223,6 +223,7 @@ function renderHome() {
     document.getElementById("mainBalanceTotal").textContent = formatIDR(pocketBalance(main));
 
     renderDailyTracker();
+    renderReportSummary();
 
     const strip = document.getElementById("homePocketStrip");
     const cp = customPockets();
@@ -325,6 +326,118 @@ function renderDailyTracker() {
     const badge = document.getElementById("streakBadge");
     if (streak >= 2) { badge.style.display = "inline-flex"; badge.textContent = `🔥 Konsisten ${streak} Hari`; }
     else badge.style.display = "none";
+}
+
+/* ---------- LAPORAN (ringkasan mingguan/bulanan) ---------- */
+let reportPeriod = "week"; // "week" | "month"
+let reportOffset = 0; // 0 = periode ini, -1 = periode sebelumnya, dst. Gak boleh > 0 (gak bisa liat masa depan)
+
+function getPeriodRange(period, offset = 0) {
+    const now = new Date();
+    if (period === "month") {
+        const start = new Date(now.getFullYear(), now.getMonth() + offset, 1, 0, 0, 0, 0);
+        const end = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0, 23, 59, 59, 999);
+        return { start: start.getTime(), end: end.getTime(), label: start.toLocaleDateString("id-ID", { month: "long", year: "numeric" }) };
+    }
+    const day = now.getDay();
+    const mondayOffset = day === 0 ? -6 : 1 - day;
+    const monday = new Date(now);
+    monday.setHours(0, 0, 0, 0);
+    monday.setDate(now.getDate() + mondayOffset + offset * 7);
+    const start = new Date(monday);
+    const end = new Date(monday); end.setDate(monday.getDate() + 6); end.setHours(23, 59, 59, 999);
+    return {
+        start: start.getTime(), end: end.getTime(),
+        label: `${start.toLocaleDateString("id-ID", { day: "numeric", month: "short" })} - ${end.toLocaleDateString("id-ID", { day: "numeric", month: "short" })}`
+    };
+}
+
+// Cuma income/expense di pocket personal (main + custom) yang dihitung — transfer & business dikecualikan,
+// sama kayak Daily Tracker, karena Business udah punya Profit Tracking sendiri.
+function computeReportSummary(period, offset = 0) {
+    const { start, end } = getPeriodRange(period, offset);
+    const perPocket = {};
+    let totalIncome = 0, totalExpense = 0;
+
+    state.history.forEach(h => {
+        if (h.pocketId === "business") return;
+        if (h.type !== "income" && h.type !== "expense") return;
+        if (h.timestamp < start || h.timestamp > end) return;
+
+        if (!perPocket[h.pocketId]) perPocket[h.pocketId] = { income: 0, expense: 0 };
+        if (h.type === "income") { totalIncome += h.amount; perPocket[h.pocketId].income += h.amount; }
+        else { totalExpense += h.amount; perPocket[h.pocketId].expense += h.amount; }
+    });
+
+    return { totalIncome, totalExpense, net: totalIncome - totalExpense, perPocket };
+}
+
+function switchReportPeriod(period, fromModal) {
+    reportPeriod = period;
+    reportOffset = 0;
+    const prefix = fromModal ? "report" : "homeReport";
+    document.querySelectorAll(`#${prefix}PeriodPills .pill-select`).forEach(el => el.classList.toggle("active", el.dataset.period === period));
+    renderReportSummary();
+    if (fromModal) renderReportDetail();
+}
+
+function renderReportSummary() {
+    const wrap = document.getElementById("homeReportPeriodPills");
+    if (!wrap) return;
+    wrap.querySelectorAll(".pill-select").forEach(el => el.classList.toggle("active", el.dataset.period === reportPeriod));
+
+    const s = computeReportSummary(reportPeriod);
+    document.getElementById("homeReportIncome").textContent = formatSignedIDR(s.totalIncome);
+    document.getElementById("homeReportExpense").textContent = formatSignedIDR(-s.totalExpense);
+    document.getElementById("homeReportNet").textContent = formatSignedIDR(s.net);
+    document.getElementById("homeReportNet").className = s.net < 0 ? "text-red" : "text-green";
+}
+
+function openReportPage() {
+    reportOffset = 0;
+    document.getElementById("reportPage").classList.add("active");
+    history.pushState({ solpay: true, sheet: "reportPage" }, "", location.href);
+    document.querySelectorAll("#reportPeriodPills .pill-select").forEach(el => el.classList.toggle("active", el.dataset.period === reportPeriod));
+    renderReportDetail();
+}
+function shiftReportPeriod(delta) {
+    reportOffset = Math.min(0, reportOffset + delta);
+    renderReportDetail();
+}
+function closeReportPage() {
+    document.getElementById("reportPage").classList.remove("active");
+}
+
+function renderReportDetail() {
+    const s = computeReportSummary(reportPeriod, reportOffset);
+    const range = getPeriodRange(reportPeriod, reportOffset);
+
+    document.getElementById("reportRangeLabel").textContent = range.label;
+    document.getElementById("reportNextBtn").disabled = reportOffset >= 0;
+    document.getElementById("reportTotalIncome").textContent = formatSignedIDR(s.totalIncome);
+    document.getElementById("reportTotalExpense").textContent = formatSignedIDR(-s.totalExpense);
+    document.getElementById("reportTotalNet").textContent = formatSignedIDR(s.net);
+    document.getElementById("reportTotalNet").className = "stat-value " + (s.net < 0 ? "text-red" : "text-green");
+
+    const listWrap = document.getElementById("reportPerPocketList");
+    const entries = Object.entries(s.perPocket).filter(([, v]) => v.income > 0 || v.expense > 0);
+
+    if (!entries.length) {
+        listWrap.innerHTML = `<div class="empty-state"><i data-lucide="inbox"></i>Belum ada transaksi di periode ini</div>`;
+    } else {
+        entries.sort((a, b) => (b[1].expense + b[1].income) - (a[1].expense + a[1].income));
+        listWrap.innerHTML = entries.map(([pocketId, v]) => {
+            const net = v.income - v.expense;
+            return `<div class="receivable-row">
+                <div class="receivable-info">
+                    <b>${escapeHTML(pocketLabel(pocketId))}</b>
+                    <span>Masuk ${formatIDR(v.income)} · Keluar ${formatIDR(v.expense)}</span>
+                </div>
+                <b class="${net < 0 ? "text-red" : "text-green"}">${formatSignedIDR(net)}</b>
+            </div>`;
+        }).join("");
+    }
+    icons();
 }
 
 function activityRowHTML(h) {
@@ -1219,6 +1332,8 @@ function setupBackButtonHandler() {
         if (activeModal) { closeModal(activeModal.id); history.pushState({ solpay: true }, "", location.href); return; }
         const detailPage = document.getElementById("pocketDetailPage");
         if (detailPage.classList.contains("active")) { closePocketDetail(); history.pushState({ solpay: true }, "", location.href); return; }
+        const reportPage = document.getElementById("reportPage");
+        if (reportPage.classList.contains("active")) { closeReportPage(); history.pushState({ solpay: true }, "", location.href); return; }
         if (!backPressArmed) {
             backPressArmed = true;
             showSnackbar("Tekan sekali lagi untuk keluar aplikasi");
