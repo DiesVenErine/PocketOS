@@ -35,7 +35,7 @@ self.addEventListener("fetch", (event) => {
     if (event.request.url.includes("supabase.co")) return;
 
     event.respondWith(
-        fetch(event.request)
+                fetch(event.request, { cache: "no-cache" })
             .then((response) => {
                 // Berhasil dapet dari internet → update cache dengan versi terbaru ini
                 if (response && response.status === 200 && response.type === "basic") {
