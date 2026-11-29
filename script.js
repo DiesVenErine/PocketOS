@@ -68,16 +68,16 @@ function escapeHTML(s) {
 }
 
 function getPocket(id) { return state.pockets.find(p => p.id === id); }
-function customPockets() { return state.pockets.filter(p => !p.locked); }
+function customPockets() { return state.pockets.filter(p => !p.locked && !p.wishlist); }
 function pocketBalance(p) { return p.balance || 0; }
 function bizBalance() { return state.business.balance || 0; }
-function allPocketIds() { return [...state.pockets.map(p => p.id), "business"]; }
+function allPocketIds() { return [...state.pockets.filter(p => !p.wishlist).map(p => p.id), "business"]; }
 function getBalanceRef(id) { return id === "business" ? state.business : getPocket(id); }
 function pocketLabel(id) { return id === "business" ? "Business Balance" : (getPocket(id)?.name || "Pocket Terhapus"); }
 
 function totalWealth() {
     let t = 0;
-    state.pockets.forEach(p => t += pocketBalance(p));
+            state.pockets.forEach(p => { if (!p.wishlist) t += pocketBalance(p); });
     t += bizBalance();
     return t;
 }
@@ -457,28 +457,56 @@ function activityRowHTML(h) {
 }
 
 /* ---------- POCKET TAB ---------- */
+let wishlistOpen = false;
+
+function pocketCardHTML(p) {
+    const sub = p.wishlist ? `${(p.checklist || []).length} barang` : formatIDR(pocketBalance(p));
+    const icon = p.locked ? "shield-check" : (p.wishlist ? "list-checks" : "shopping-bag");
+    return `<div class="pocket-card ${p.locked ? "locked" : ""}" onclick="openPocketDetail('${p.id}')">
+        <div class="pocket-cover" style="${p.cover ? `background-image:url('${p.cover}');background-position:center ${p.coverPosition ?? 50}%` : ""}">${p.cover ? "" : `<i data-lucide="${icon}"></i>`}</div>
+        <p class="pocket-name">${p.locked ? `<i data-lucide="lock"></i>` : ""}${escapeHTML(p.name)}</p>
+        <p class="pocket-bal">${sub}</p>
+    </div>`;
+}
+function toggleWishlistSection() {
+    wishlistOpen = !wishlistOpen;
+    renderPocketGrid();
+    icons();
+}
 function renderPocketGrid() {
     const grid = document.getElementById("pocketGrid");
-    let html = "";
-    state.pockets.forEach(p => {
-        html += `<div class="pocket-card ${p.locked ? "locked" : ""}" onclick="openPocketDetail('${p.id}')">
-            <div class="pocket-cover" style="${p.cover ? `background-image:url('${p.cover}');background-position:center ${p.coverPosition ?? 50}%` : ""}">${p.cover ? "" : `<i data-lucide="${p.locked ? "shield-check" : "shopping-bag"}"></i>`}</div>
-            <p class="pocket-name">${p.locked ? `<i data-lucide="lock"></i>` : ""}${escapeHTML(p.name)}</p>
-            <p class="pocket-bal">${formatIDR(pocketBalance(p))}</p>
-        </div>`;
-    });
+    const money = state.pockets.filter(p => !p.wishlist);
+    const wish = state.pockets.filter(p => p.wishlist);
+    let html = money.map(pocketCardHTML).join("");
     html += `<div class="pocket-card locked" onclick="openPocketDetail('business')">
         <div class="pocket-cover" style="background:var(--green-soft);color:var(--green)"><i data-lucide="briefcase"></i></div>
         <p class="pocket-name"><i data-lucide="lock"></i>Business Balance</p>
         <p class="pocket-bal">${formatIDR(bizBalance())}</p>
     </div>`;
     html += `<div class="add-pocket-card" onclick="openCreatePocketModal()"><i data-lucide="plus"></i>Buat Pocket</div>`;
+    if (wish.length) {
+        html += `<div class="wishlist-header" onclick="toggleWishlistSection()"><i data-lucide="${wishlistOpen ? "chevron-down" : "chevron-right"}"></i>Wishlist &amp; Lemari (${wish.length})</div>`;
+        if (wishlistOpen) html += wish.map(pocketCardHTML).join("");
+    }
     grid.innerHTML = html;
+}
+
+let newPocketWishlist = false;
+function toggleNewPocketWishlist() {
+    newPocketWishlist = !newPocketWishlist;
+    const el = document.getElementById("newPocketWishlistToggle");
+    el.textContent = newPocketWishlist ? "On" : "Off";
+    el.classList.toggle("active", newPocketWishlist);
+    document.getElementById("newPocketGoalGroup").style.display = newPocketWishlist ? "none" : "";
 }
 
 function openCreatePocketModal() {
     document.getElementById("newPocketName").value = "";
-    document.getElementById("newPocketGoal").value = "";
+        document.getElementById("newPocketGoal").value = "";
+    newPocketWishlist = false;
+    document.getElementById("newPocketWishlistToggle").textContent = "Off";
+    document.getElementById("newPocketWishlistToggle").classList.remove("active");
+    document.getElementById("newPocketGoalGroup").style.display = "";
     pendingNewPocketCover = null;
     document.getElementById("newPocketCoverBox").style.backgroundImage = "";
     document.getElementById("newPocketCoverBox").innerHTML = `<i data-lucide="image-plus"></i><span>Upload gambar</span>`;
@@ -500,8 +528,8 @@ function saveNewPocket() {
     const name = document.getElementById("newPocketName").value.trim();
     if (!name) { showSnackbar("❌ Nama pocket wajib diisi"); return; }
     const goalTarget = parseInt(document.getElementById("newPocketGoal").value) || 0;
-    const pocket = { id: generateId(), name, cover: pendingNewPocketCover, coverPosition: 50, locked: false, balance: 0, goals: [], checklist: [] };
-    if (goalTarget > 0) pocket.goals.push({ id: generateId(), name: "Goal Utama", target: goalTarget });
+        const pocket = { id: generateId(), name, cover: pendingNewPocketCover, coverPosition: 50, locked: false, balance: 0, goals: [], checklist: [], wishlist: newPocketWishlist };
+    if (goalTarget > 0 && !newPocketWishlist) pocket.goals.push({ id: generateId(), name: "Goal Utama", target: goalTarget });
     state.pockets.push(pocket);
     closeModal("createPocketModal");
     showSnackbar(`✅ Pocket "${name}" dibuat`);
@@ -599,7 +627,19 @@ function renderPocketDetail(id) {
     histWrap.innerHTML = filtered.length ? filtered.map(activityRowHTML).join("") : `<div class="empty-state"><i data-lucide="inbox"></i>Belum ada riwayat</div>`;
 
     document.getElementById("deletePocketBtn").style.display = p.locked ? "none" : "block";
-    document.getElementById("detailAllocBtn").style.display = (id === "main") ? "none" : "flex";
+        document.getElementById("detailAllocBtn").style.display = (id === "main") ? "none" : "flex";
+
+    const wl = !!p.wishlist;
+    document.querySelector(".detail-balance").style.display = wl ? "none" : "";
+    document.querySelector(".detail-actions").style.display = wl ? "none" : "";
+    ["detailGoalsList", "detailPaylaterList", "detailHistoryList"].forEach(x => {
+        document.getElementById(x).closest(".section-block").style.display = wl ? "none" : "";
+    });
+    if (wl) {
+        document.getElementById("detailDebtInfo").style.display = "none";
+        document.getElementById("purchaseLogSection").style.display = "none";
+        document.getElementById("detailPocketMeta").textContent = "Wishlist · tanpa saldo";
+    }
     icons();
 }
 
@@ -640,7 +680,7 @@ function openTrxModal(type, pocketId) {
         selectedTrxPocket = pocketId;
     } else {
         group.querySelector("label").textContent = "Pilih Pocket";
-        const options = pocketId === "business" ? [{ id: "business", name: "Business Balance" }] : state.pockets;
+        const options = pocketId === "business" ? [{ id: "business", name: "Business Balance" }] : state.pockets.filter(p => !p.wishlist);
         pillsWrap.innerHTML = options.map(p => `<div class="pill-select ${p.id === pocketId ? "active" : ""}" data-val="${p.id}" onclick="pickTrxPocket('${p.id}')">${escapeHTML(p.name)}</div>`).join("");
         selectedTrxPocket = pocketId;
     }
@@ -715,7 +755,7 @@ function openMoveModal() {
     if (!activePocketId) return;
     const source = activePocketId === "business" ? { name: "Business Balance" } : getPocket(activePocketId);
     document.getElementById("moveFromLabel").textContent = `Dari ${source.name}`;
-    const targets = state.pockets.filter(p => p.id !== activePocketId);
+        const targets = state.pockets.filter(p => p.id !== activePocketId && !p.wishlist);
     if (activePocketId !== "business") targets.push({ id: "business", name: "Business Balance" });
     selectedMoveTarget = targets[0]?.id || null;
     document.getElementById("moveTargetPills").innerHTML = targets.map(t => `<div class="pill-select ${t.id === selectedMoveTarget ? "active" : ""}" data-val="${t.id}" onclick="pickMoveTarget('${t.id}')">${escapeHTML(t.name)}</div>`).join("");
@@ -1311,7 +1351,7 @@ function processFullReset() {
 function renderWealthBreakdown() {
     const wrap = document.getElementById("wealthBreakdownList");
     let html = "";
-    state.pockets.forEach(p => {
+        state.pockets.filter(p => !p.wishlist).forEach(p => {
         html += `<div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(0,0,0,.05)"><span class="fw-600">${escapeHTML(p.name)}</span><b>${formatIDR(pocketBalance(p))}</b></div>`;
     });
     html += `<div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(0,0,0,.05)"><span class="fw-600">Business Balance</span><b>${formatIDR(bizBalance())}</b></div>`;

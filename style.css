@@ -517,6 +517,14 @@ textarea.input-field { resize: none; min-height: 70px; }
 .auth-tab.active { background: var(--bg); box-shadow: var(--shadow-out-sm); color: var(--accent-deep); }
 .auth-error { color: var(--red); font-size: 12.5px; min-height: 16px; margin: 6px 2px 0; }
 
+/* ---------- Wishlist section (tab Pocket) ---------- */
+.wishlist-header {
+    grid-column: 1 / -1; display: flex; align-items: center; gap: 8px;
+    padding: 14px 4px 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.4px;
+    text-transform: uppercase; color: var(--text-secondary); cursor: pointer;
+}
+.wishlist-header i { width: 16px; height: 16px; }
+
 .hidden { display: none !important; }
 .fw-600 { font-weight: 600; }
 .icon-inline { width: 13px; height: 13px; vertical-align: middle; margin-right: 4px; }

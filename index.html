@@ -348,7 +348,13 @@
             <label>Nama Pocket</label>
             <input type="text" id="newPocketName" class="input-field" placeholder="" />
         </div>
-        <div class="form-group">
+                <div class="form-group" style="display:flex;align-items:center;justify-content:space-between">
+            <label style="margin:0">Pocket wishlist (tanpa saldo)</label>
+            <div class="pill-select-group">
+                <div class="pill-select" id="newPocketWishlistToggle" onclick="toggleNewPocketWishlist()">Off</div>
+            </div>
+        </div>
+        <div class="form-group" id="newPocketGoalGroup">
             <label>Goal Awal (opsional)</label>
             <input type="number" id="newPocketGoal" class="input-field" placeholder="0" inputmode="numeric" />
         </div>
